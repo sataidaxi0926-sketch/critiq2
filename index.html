@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CritiQ（クリティク）- 学生のためのクリティカル分析AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Outfit:wght@600;700;800&family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-main: 'Zen Kaku Gothic New', sans-serif;
+      --font-display: 'Outfit', 'Zen Kaku Gothic New', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    body {
+      font-family: var(--font-main);
+      font-feature-settings: "palt";
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.font-mincho {
+      --font-main: 'Shippori Mincho', serif;
+    }
+    body.font-rounded {
+      --font-main: 'M PLUS Rounded 1c', sans-serif;
+    }
+    .font-display { font-family: var(--font-display); }
+    .font-mono-num { font-family: var(--font-mono); }
+
+    /* 壁紙レイヤー（クリック透過） */
+    #wallpaper-layer {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background-size: cover;
+      background-position: center;
+      transition: all 0.3s ease;
+    }
+    #wallpaper-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      transition: background-color 0.3s ease;
+    }
+
+    /* テーマ別スタイル */
+    body.theme-light {
+      color: #0f172a;
+    }
+    body.theme-light #wallpaper-overlay {
+      background-color: rgba(248, 250, 252, 0.90);
+    }
+    body.theme-light .surface-card {
+      background-color: rgba(255, 255, 255, 0.96);
+      border-color: #e2e8f0;
+    }
+    body.theme-light .surface-sub {
+      background-color: #f8fafc;
+      border-color: #e2e8f0;
+    }
+
+    body.theme-dark {
+      color: #f1f5f9;
+    }
+    body.theme-dark #wallpaper-overlay {
+      background-color: rgba(15, 23, 42, 0.92);
+    }
+    body.theme-dark .surface-card {
+      background-color: rgba(30, 41, 59, 0.96);
+      border-color: #334155;
+      color: #f1f5f9;
+    }
+    body.theme-dark .surface-sub {
+      background-color: #0f172a;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    body.theme-dark input,
+    body.theme-dark textarea,
+    body.theme-dark select {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #475569 !important;
+    }
+    body.theme-dark .text-slate-900 { color: #f8fafc !important; }
+    body.theme-dark .text-slate-700 { color: #cbd5e1 !important; }
+    body.theme-dark .text-slate-600 { color: #94a3b8 !important; }
+    body.theme-dark .text-slate-500 { color: #94a3b8 !important; }
+  </style>
+</head>
+<body class="theme-light min-h-screen flex flex-col">
+  <div id="wallpaper-layer"></div>
+  <div id="wallpaper-overlay"></div>
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-slate-950 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="btn-logo-home" type="button" class="text-left flex items-baseline gap-1.5 hover:opacity-80 transition truncate">
+          <span class="font-display font-extrabold text-lg sm:text-xl tracking-tight text-white">CritiQ</span>
+          <span class="text-xs sm:text-sm font-bold text-slate-300 truncate">クリティク</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-open-settings" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-100 border border-slate-700 transition">
+          壁紙・字体
+        </button>
+        <button id="btn-header-home" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-100 border border-slate-700 transition">
+          トップ
+        </button>
+      </div>
+    </div>
+    <!-- パンくずバー -->
+    <div id="breadcrumb-bar" class="hidden bg-slate-900 border-t border-slate-800 px-3 sm:px-6 py-1.5 text-xs text-slate-300">
+      <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <span id="breadcrumb-text" class="truncate">トップ</span>
+        <span id="autosave-indicator" class="text-[11px] text-emerald-400 font-medium shrink-0 ml-2">自動保存済み</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテナ -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- STEP 1: ジャンル選択 -->
+    <section id="view-step1" class="max-w-xl mx-auto pt-2 sm:pt-6">
+      <div class="text-center mb-7">
+        <div class="inline-block px-3.5 py-1 rounded-full bg-slate-900 text-white text-xs font-bold tracking-wider mb-3 shadow-sm">
+          学生のためのクリティカル分析AI
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+          検証ジャンルを選択
+        </h1>
+      </div>
+
+      <div class="space-y-4">
+        <button type="button" data-mode="report" class="mode-select-card surface-card w-full text-left p-5 sm:p-6 rounded-2xl border-2 hover:border-slate-900 shadow-sm hover:shadow-md transition flex items-center justify-between group">
+          <div>
+            <span id="count-badge-report" class="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-2">保存済み 0件</span>
+            <div class="text-xl sm:text-2xl font-black text-slate-900 group-hover:translate-x-0.5 transition-transform">レポート・論文</div>
+          </div>
+          <span class="text-slate-400 group-hover:text-slate-900 text-xl font-bold">›</span>
+        </button>
+
+        <button type="button" data-mode="job" class="mode-select-card surface-card w-full text-left p-5 sm:p-6 rounded-2xl border-2 hover:border-slate-900 shadow-sm hover:shadow-md transition flex items-center justify-between group">
+          <div>
+            <span id="count-badge-job" class="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-2">保存済み 0件</span>
+            <div class="text-xl sm:text-2xl font-black text-slate-900 group-hover:translate-x-0.5 transition-transform">面接・就活対策</div>
+          </div>
+          <span class="text-slate-400 group-hover:text-slate-900 text-xl font-bold">›</span>
+        </button>
+
+        <button type="button" data-mode="proposal" class="mode-select-card surface-card w-full text-left p-5 sm:p-6 rounded-2xl border-2 hover:border-slate-900 shadow-sm hover:shadow-md transition flex items-center justify-between group">
+          <div>
+            <span id="count-badge-proposal" class="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-2">保存済み 0件</span>
+            <div class="text-xl sm:text-2xl font-black text-slate-900 group-hover:translate-x-0.5 transition-transform">企画書</div>
+          </div>
+          <span class="text-slate-400 group-hover:text-slate-900 text-xl font-bold">›</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: 新規作成 / 既存再開 -->
+    <section id="view-step2" class="hidden max-w-xl mx-auto pt-2 sm:pt-4">
+      <div class="mb-6">
+        <button type="button" id="btn-back-to-step1" class="text-xs font-bold text-slate-500 hover:text-slate-900 mb-2 inline-flex items-center gap-1">
+          ‹ ジャンル選択に戻る
+        </button>
+        <h2 id="step2-heading" class="text-2xl font-black text-slate-900">作業方法を選択</h2>
+      </div>
+
+      <div class="space-y-4">
+        <button type="button" id="btn-go-create" class="surface-card w-full text-left p-6 rounded-2xl border-2 border-slate-900 shadow-sm hover:shadow-md transition flex items-center justify-between group">
+          <div class="flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center text-2xl font-bold shrink-0">+</div>
+            <div>
+              <div id="step2-create-label" class="text-lg sm:text-xl font-black text-slate-900">新規作成</div>
+              <div class="text-xs font-bold text-slate-500 mt-1">初期設定へ進む ›</div>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" id="btn-go-list" class="surface-card w-full text-left p-6 rounded-2xl border-2 hover:border-slate-900 shadow-sm hover:shadow-md transition flex items-center justify-between group">
+          <div class="flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center text-lg font-bold shrink-0">≡</div>
+            <div>
+              <div id="step2-resume-label" class="text-lg sm:text-xl font-black text-slate-900">既存データから再開</div>
+              <div class="text-xs font-bold text-slate-500 mt-1">一覧を表示する ›</div>
+            </div>
+          </div>
+          <span id="step2-saved-pill" class="px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-bold shrink-0">0件保存中</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2.5: 新規初期設定 -->
+    <section id="view-step2-5" class="hidden max-w-xl mx-auto pt-2 sm:pt-4">
+      <div class="mb-6">
+        <button type="button" id="btn-back-to-step2-from-create" class="text-xs font-bold text-slate-500 hover:text-slate-900 mb-2 inline-flex items-center gap-1">
+          ‹ 戻る
+        </button>
+        <h2 class="text-2xl font-black text-slate-900">新規プロジェクト設定</h2>
+      </div>
+
+      <form id="form-create-project" class="surface-card p-6 rounded-2xl border shadow-sm space-y-5">
+        <div>
+          <label for="input-new-title" class="block text-sm font-bold text-slate-900 mb-1.5">名称（タイトル） <span class="text-rose-600">*</span></label>
+          <input id="input-new-title" type="text" required placeholder="例：経済学レポート第2回 / 第一志望ガクチカ" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:border-slate-900" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="input-new-deadline" class="block text-sm font-bold text-slate-900">提出・本番締め切り日</label>
+            <span id="deadline-status-tag" class="text-xs font-bold text-slate-500">日付指定</span>
+          </div>
+          <input id="input-new-deadline" type="date" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:border-slate-900 mb-2.5" />
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-days="3" class="quick-date-btn px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">+3日後</button>
+            <button type="button" data-days="7" class="quick-date-btn px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">+1週間後</button>
+            <button type="button" data-days="14" class="quick-date-btn px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">+2週間後</button>
+            <button type="button" id="btn-no-deadline" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-900 hover:text-white text-slate-700 text-xs font-bold transition">設定しない</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-new-target-chars" class="block text-xs font-bold text-slate-700 mb-1">目標文字数（任意）</label>
+            <input id="input-new-target-chars" type="number" min="0" step="50" placeholder="例：400 / 2000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono-num focus:outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label for="select-new-target-type" class="block text-xs font-bold text-slate-700 mb-1">文字数条件</label>
+            <select id="select-new-target-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:border-slate-900">
+              <option value="max">文字以内（上限）</option>
+              <option value="min">文字以上（下限）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm sm:text-base shadow-sm transition">
+            検証ワークスペースを開始する
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- STEP 3: 保存済み一覧 -->
+    <section id="view-step3" class="hidden max-w-2xl mx-auto pt-2 sm:pt-4">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <button type="button" id="btn-back-to-step2-from-list" class="text-xs font-bold text-slate-500 hover:text-slate-900 mb-1 inline-flex items-center gap-1">
+            ‹ 戻る
+          </button>
+          <h2 id="step3-heading" class="text-2xl font-black text-slate-900">保存済み一覧</h2>
+        </div>
+        <button type="button" id="btn-list-new-shortcut" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition">
+          + 新規作成
+        </button>
+      </div>
+
+      <div id="project-list-container" class="space-y-3"></div>
+    </section>
+
+    <!-- STEP 4: 診断ワークスペース -->
+    <section id="view-step4" class="hidden">
+      <!-- プロジェクト情報バー -->
+      <div class="surface-card p-4 rounded-2xl border shadow-sm mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 mb-1">
+            <button type="button" id="btn-ws-back-list" class="text-xs font-bold text-slate-500 hover:text-slate-900 shrink-0">‹ 一覧へ</button>
+            <span class="text-slate-300">|</span>
+            <span id="ws-mode-badge" class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">レポート・論文</span>
+            <span id="ws-deadline-badge" class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-bold">設定なし</span>
+          </div>
+          <input id="ws-title-input" type="text" class="w-full text-lg sm:text-xl font-black text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-slate-900 focus:outline-none py-0.5" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" id="btn-ws-deadline-edit" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">
+            締切変更
+          </button>
+          <button type="button" id="btn-ws-history" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">
+            履歴 (<span id="ws-history-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- モバイル用ペイン切替 -->
+      <div class="grid grid-cols-2 gap-2 mb-4 lg:hidden">
+        <button type="button" id="mobile-tab-editor" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold text-center">
+          1. 下書き入力
+        </button>
+        <button type="button" id="mobile-tab-analysis" class="py-2.5 rounded-xl surface-card border text-slate-700 text-xs font-bold text-center">
+          2. クリティカル分析
+        </button>
+      </div>
+
+      <!-- 2ペイン本体 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- 左ペイン：エディタ -->
+        <div id="pane-editor" class="lg:col-span-6 surface-card p-4 sm:p-5 rounded-2xl border shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-black text-slate-900">本文・下書き</span>
+            <div class="flex items-center gap-1.5">
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
+                ファイル読込
+                <input id="input-import-txt" type="file" accept=".txt,.md" class="hidden" />
+              </label>
+              <button type="button" id="btn-undo-draft" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold disabled:opacity-40" disabled>
+                元に戻す
+              </button>
+            </div>
+          </div>
+
+          <textarea id="ws-draft-textarea" rows="13" placeholder="ここにレポートの構成・下書き、就活のガクチカ・志望動機、または企画書の要旨を入力してください..." class="w-full p-3.5 rounded-xl border border-slate-300 text-sm leading-relaxed focus:outline-none focus:border-slate-900 resize-y"></textarea>
+
+          <!-- 文字数メーター -->
+          <div class="surface-sub p-3 rounded-xl border space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-700">現在文字数: <strong id="ws-char-count" class="font-mono-num text-sm text-slate-900">0</strong> 字</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-500">目標:</span>
+                <input id="ws-target-chars" type="number" min="0" step="50" placeholder="未設定" class="w-20 px-2 py-0.5 rounded border border-slate-300 text-xs font-mono-num text-right" />
+                <select id="ws-target-type" class="px-1.5 py-0.5 rounded border border-slate-300 text-[11px] font-bold">
+                  <option value="max">字以内</option>
+                  <option value="min">字以上</option>
+                </select>
+              </div>
+            </div>
+            <div id="ws-char-progress-wrap" class="hidden">
+              <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="ws-char-progress-bar" class="h-full bg-slate-900 transition-all" style="width: 0%"></div>
+              </div>
+              <div id="ws-char-status-text" class="text-[11px] font-bold text-slate-500 mt-1 text-right"></div>
+            </div>
+          </div>
+
+          <!-- 分析実行ボタン -->
+          <button type="button" id="btn-run-analysis" class="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <span id="btn-run-analysis-text">クリティカル分析を実行する</span>
+          </button>
+        </div>
+
+        <!-- 右ペイン：診断・完成版ドラフト・想定Q&Aカンペ -->
+        <div id="pane-analysis" class="hidden lg:block lg:col-span-6 space-y-4">
+          <div class="surface-card rounded-2xl border shadow-sm overflow-hidden">
+            <!-- タブバー -->
+            <div class="grid grid-cols-3 border-b bg-slate-50/70">
+              <button type="button" data-tab="critique" class="ws-right-tab py-3 px-2 text-xs font-black border-b-2 border-slate-900 text-slate-900">
+                クリティカル分析
+              </button>
+              <button type="button" data-tab="draft" class="ws-right-tab py-3 px-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-900">
+                完成版ドラフト
+              </button>
+              <button type="button" data-tab="qa" class="ws-right-tab py-3 px-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-900">
+                想定Q&Aカンペ
+              </button>
+            </div>
+
+            <!-- タブ1：クリティカル分析 -->
+            <div id="tab-content-critique" class="p-4 sm:p-5 space-y-4">
+              <div id="critique-empty-state" class="py-12 text-center space-y-2">
+                <p class="text-sm font-bold text-slate-700">まだ分析が実行されていません</p>
+                <p class="text-xs text-slate-500">左側に文章を入力し、「クリティカル分析を実行する」を押すと<br>論理の穴・根拠の弱さ・想定質問を抽出します。</p>
+              </div>
+
+              <div id="critique-result-area" class="hidden space-y-4">
+                <!-- スコア・総評 -->
+                <div class="surface-sub p-4 rounded-xl border flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">論理強度スコア</div>
+                    <p id="critique-summary-text" class="text-xs sm:text-sm font-bold text-slate-800 mt-1 leading-relaxed"></p>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <span id="critique-score-num" class="font-mono-num text-2xl sm:text-3xl font-black text-slate-900">--</span>
+                    <span class="text-xs font-bold text-slate-500">/100</span>
+                  </div>
+                </div>
+
+                <!-- 指摘カード一覧 -->
+                <div id="critique-cards-list" class="space-y-3"></div>
+
+                <!-- 補足反映してドラフト更新 -->
+                <button type="button" id="btn-regenerate-from-rebuttals" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                  反論・補足メモを反映して再検証＆ドラフト生成
+                </button>
+              </div>
+            </div>
+
+            <!-- タブ2：完成版ドラフト -->
+            <div id="tab-content-draft" class="hidden p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-600">指摘・補足反映後のブラッシュアップ案</span>
+                <div class="flex gap-1.5">
+                  <button type="button" id="btn-copy-improved" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">コピー</button>
+                  <button type="button" id="btn-download-txt" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">.txt保存</button>
+                </div>
+              </div>
+              <div id="improved-draft-box" class="surface-sub p-4 rounded-xl border text-sm leading-relaxed whitespace-pre-wrap min-h-[200px] text-slate-800">
+                分析を実行すると、論理を補強した完成版ドラフトがここに生成されます。
+              </div>
+              <button type="button" id="btn-apply-improved-to-editor" class="w-full py-2.5 rounded-xl border-2 border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white text-xs font-bold transition">
+                この完成版を左側の本文エディタへ反映する
+              </button>
+            </div>
+
+            <!-- タブ3：想定Q&Aカンペ -->
+            <div id="tab-content-qa" class="hidden p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-600">本番・質疑応答直前用カンペシート</span>
+                <button type="button" id="btn-copy-qa" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+                  カンペをコピー
+                </button>
+              </div>
+              <div id="qa-sheet-list" class="space-y-3">
+                <p class="text-xs text-slate-500 py-8 text-center">分析を実行すると、想定される厳しい質問と切り返し回答がここにまとまります。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 収益化用：ジャンル別おすすめ支援枠（ASPアフィリエイト差し込みスロット） -->
+          <div id="affiliate-promo-card" class="hidden surface-card p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500">PR・学生向けおすすめリソース</span>
+            </div>
+            <div id="affiliate-promo-content"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 設定モーダル（壁紙・字体・ダークモード・JSONバックアップ） -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="surface-card w-full max-w-md rounded-2xl border shadow-xl p-5 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="text-base font-black text-slate-900">壁紙・字体・データ管理</h3>
+        <button type="button" id="btn-close-settings" class="text-slate-400 hover:text-slate-900 text-lg font-bold">✕</button>
+      </div>
+
+      <!-- 表示テーマ -->
+      <div>
+        <div class="text-xs font-bold text-slate-700 mb-2">表示モード</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-theme="light" class="theme-opt-btn py-2 rounded-xl border text-xs font-bold">ライトモード</button>
+          <button type="button" data-theme="dark" class="theme-opt-btn py-2 rounded-xl border text-xs font-bold">ダークモード（夜間）</button>
+        </div>
+      </div>
+
+      <!-- 字体選択 -->
+      <div>
+        <div class="text-xs font-bold text-slate-700 mb-2">フォント（字体）</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-font="gothic" class="font-opt-btn py-2 px-1 rounded-xl border text-xs font-bold">角ゴシック</button>
+          <button type="button" data-font="mincho" class="font-opt-btn py-2 px-1 rounded-xl border text-xs font-bold">しっぽり明朝</button>
+          <button type="button" data-font="rounded" class="font-opt-btn py-2 px-1 rounded-xl border text-xs font-bold">丸ゴシック</button>
+        </div>
+      </div>
+
+      <!-- 背景壁紙 -->
+      <div>
+        <div class="text-xs font-bold text-slate-700 mb-2">背景壁紙プリセット</div>
+        <div class="grid grid-cols-3 gap-2 mb-2.5">
+          <button type="button" data-bg="none" class="bg-opt-btn py-2 rounded-xl border text-xs font-bold">標準</button>
+          <button type="button" data-bg="grid" class="bg-opt-btn py-2 rounded-xl border text-xs font-bold">方眼ノート</button>
+          <button type="button" data-bg="slate" class="bg-opt-btn py-2 rounded-xl border text-xs font-bold">ディープブルー</button>
+        </div>
+        <label class="block w-full py-2 text-center rounded-xl border border-dashed border-slate-400 text-xs font-bold text-slate-700 cursor-pointer hover:bg-slate-50">
+          好きな画像ファイルを壁紙にする
+          <input id="input-custom-bg" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <!-- データ引き継ぎ（JSON） -->
+      <div class="border-t pt-4">
+        <div class="text-xs font-bold text-slate-700 mb-2">データバックアップ（端末移行用）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-export-json" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+            JSON書き出し
+          </button>
+          <label class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold text-center cursor-pointer">
+            JSON読み込み
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 締切変更モーダル -->
+  <div id="modal-deadline" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="surface-card w-full max-w-sm rounded-2xl border shadow-xl p-5 space-y-4">
+      <h3 class="text-base font-black text-slate-900">提出・本番締め切り日の変更</h3>
+      <input id="modal-deadline-input" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+      <div class="flex gap-2">
+        <button type="button" id="btn-modal-deadline-none" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-bold">設定しない</button>
+        <button type="button" id="btn-modal-deadline-save" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">保存する</button>
+      </div>
+      <button type="button" id="btn-modal-deadline-close" class="w-full text-xs text-slate-500 pt-1">キャンセル</button>
+    </div>
+  </div>
+
+  <!-- バージョン履歴モーダル -->
+  <div id="modal-history" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="surface-card w-full max-w-md rounded-2xl border shadow-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="text-base font-black text-slate-900">改訂履歴（バージョン復元）</h3>
+        <button type="button" id="btn-close-history" class="text-slate-400 hover:text-slate-900 font-bold">✕</button>
+      </div>
+      <div id="history-list-container" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'critiq_projects_v2';
+      const SETTINGS_KEY = 'critiq_settings_v2';
+
+      const MODE_LABELS = {
+        report: 'レポート・論文',
+        job: '面接・就活対策',
+        proposal: '企画書'
+      };
+
+      const REINFORCE_SNIPPETS = [
+        { label: '+ データ引用型', text: 'なお、〇〇省の調査（2025）によれば全体の約〇〇%が〜と報告されており、本主張を裏付けている。' },
+        { label: '+ 反論先回り型', text: '一方でコスト面（または実現性）の懸念も想定されるが、〇〇の仕組みを導入することで解消可能である。' },
+        { label: '+ 差別化・独自性型', text: '従来の手法が〇〇に留まっていたのに対し、本案は〇〇の点において明確な優位性を持つ。' }
+      ];
+
+      // 収益化（ASPアフィリエイトリンク差し込み設定：リンク取得後にhrefを書き換えてください）
+      const AFFILIATE_SLOTS = {
+        job: {
+          title: 'ES・面接の論理を固めたら、企業からの逆求人＆プロ添削を活用しよう',
+          desc: '学生の登録無料。ガクチカの完成度をさらに高めたい就活生向けの定番サービスです。',
+          cta: '就活支援サービスの詳細を見る ›',
+          url: '#affiliate-job-link'
+        },
+        report: {
+          title: 'レポート評価をもう1段階引き上げる「論文・レポート作成術」',
+          desc: '引用ルール・論理構成の型を手元に置いておくと、期末レポート作成が格段に速くなります。',
+          cta: 'おすすめのレポート参考書を見る ›',
+          url: '#affiliate-report-link'
+        },
+        proposal: {
+          title: '企画書・プレゼン資料の説得力を高める図解・構成テンプレート',
+          desc: '審査員・決裁者に一目で伝わるスライド構成と事業計画の作り方をチェック。',
+          cta: '企画書・プレゼン参考リソースを見る ›',
+          url: '#affiliate-proposal-link'
+        }
+      };
+
+      let projects = [];
+      let currentMode = 'report';
+      let currentProjectId = null;
+      let isNoDeadline = false;
+      let undoStack = [];
+      let settings = {
+        theme: 'light',
+        font: 'gothic',
+        bgPreset: 'none',
+        customBg: ''
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          projects = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(projects)) projects = [];
+        } catch (e) {
+          projects = [];
+        }
+
+        try {
+          const rawS = localStorage.getItem(SETTINGS_KEY);
+          if (rawS) settings = Object.assign(settings, JSON.parse(rawS));
+        } catch (e) {}
+      }
+
+      function saveProjects() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+        const ind = document.getElementById('autosave-indicator');
+        if (ind) {
+          ind.textContent = '自動保存済み';
+          ind.classList.remove('opacity-50');
+        }
+        updateStep1Counts();
+      }
+
+      function saveSettings() {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        applySettings();
+      }
+
+      function applySettings() {
+        document.body.classList.remove('theme-light', 'theme-dark', 'font-mincho', 'font-rounded');
+        document.body.classList.add(settings.theme === 'dark' ? 'theme-dark' : 'theme-light');
+        if (settings.font === 'mincho') document.body.classList.add('font-mincho');
+        if (settings.font === 'rounded') document.body.classList.add('font-rounded');
+
+        const bgLayer = document.getElementById('wallpaper-layer');
+        if (settings.customBg) {
+          bgLayer.style.backgroundImage = `url(${settings.customBg})`;
+          bgLayer.style.backgroundColor = '';
+        } else if (settings.bgPreset === 'grid') {
+          bgLayer.style.backgroundImage = 'radial-gradient(#94a3b8 1px, transparent 1px)';
+          bgLayer.style.backgroundSize = '20px 20px';
+        } else if (settings.bgPreset === 'slate') {
+          bgLayer.style.backgroundImage = 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)';
+          bgLayer.style.backgroundSize = 'cover';
+        } else {
+          bgLayer.style.backgroundImage = 'none';
+        }
+      }
+
+      function showView(viewId) {
+        ['view-step1', 'view-step2', 'view-step2-5', 'view-step3', 'view-step4'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('hidden', id !== viewId);
+        });
+
+        const homeBtn = document.getElementById('btn-header-home');
+        const bcBar = document.getElementById('breadcrumb-bar');
+        const bcText = document.getElementById('breadcrumb-text');
+
+        if (viewId === 'view-step1') {
+          homeBtn.classList.add('hidden');
+          bcBar.classList.add('hidden');
+        } else {
+          homeBtn.classList.remove('hidden');
+          bcBar.classList.remove('hidden');
+          let path = `トップ / ${MODE_LABELS[currentMode]}`;
+          if (viewId === 'view-step2-5') path += ' / 新規設定';
+          if (viewId === 'view-step3') path += ' / 保存済み一覧';
+          if (viewId === 'view-step4') {
+            const p = getCurrentProject();
+            path += ` / ${p ? p.title : 'ワークスペース'}`;
+          }
+          bcText.textContent = path;
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function updateStep1Counts() {
+        ['report', 'job', 'proposal'].forEach(m => {
+          const count = projects.filter(p => p.mode === m).length;
+          const badge = document.getElementById(`count-badge-${m}`);
+          if (badge) badge.textContent = `保存済み ${count}件`;
+        });
+      }
+
+      function formatDeadline(d) {
+        if (!d) return '設定なし';
+        return d.replace(/-/g, '/');
+      }
+
+      function formatDateTime(ts) {
+        if (!ts) return '-';
+        const dt = new Date(ts);
+        return `${dt.getFullYear()}/${String(dt.getMonth() + 1).padStart(2, '0')}/${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function getCurrentProject() {
+        return projects.find(p => p.id === currentProjectId) || null;
+      }
+
+      function goStep2(mode) {
+        currentMode = mode;
+        const label = MODE_LABELS[mode];
+        const count = projects.filter(p => p.mode === mode).length;
+        document.getElementById('step2-heading').textContent = `${label}`;
+        document.getElementById('step2-create-label').textContent = `新規${label}を作成`;
+        document.getElementById('step2-resume-label').textContent = `既存${label}から再開`;
+        document.getElementById('step2-saved-pill').textContent = `${count}件保存中`;
+        showView('view-step2');
+      }
+
+      function goStep2_5() {
+        document.getElementById('input-new-title').value = '';
+        document.getElementById('input-new-deadline').value = '';
+        document.getElementById('input-new-deadline').disabled = false;
+        document.getElementById('input-new-deadline').classList.remove('opacity-40');
+        document.getElementById('input-new-target-chars').value = '';
+        isNoDeadline = false;
+        document.getElementById('deadline-status-tag').textContent = '日付指定';
+        document.getElementById('btn-no-deadline').classList.remove('bg-slate-900', 'text-white');
+        showView('view-step2-5');
+      }
+
+      function goStep3() {
+        const label = MODE_LABELS[currentMode];
+        document.getElementById('step3-heading').textContent = `保存済み${label}一覧`;
+        const listEl = document.getElementById('project-list-container');
+        const filtered = projects
+          .filter(p => p.mode === currentMode)
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="surface-card p-8 rounded-2xl border text-center space-y-3">
+              <p class="text-sm font-bold text-slate-700">保存されている${label}はまだありません</p>
+              <button type="button" id="btn-empty-create" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">新規作成する</button>
+            </div>
+          `;
+          const emptyBtn = document.getElementById('btn-empty-create');
+          if (emptyBtn) emptyBtn.addEventListener('click', goStep2_5);
+        } else {
+          listEl.innerHTML = filtered.map(p => `
+            <div class="surface-card p-4 sm:p-5 rounded-2xl border hover:border-slate-900 shadow-sm transition flex items-center justify-between gap-3">
+              <button type="button" data-open-id="${p.id}" class="open-project-btn flex-1 text-left min-w-0">
+                <div class="font-black text-base sm:text-lg text-slate-900 truncate">${escapeHtml(p.title)}</div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1.5">
+                  <span>提出締切: <strong class="text-slate-800">${formatDeadline(p.deadline)}</strong></span>
+                  <span>最終更新: ${formatDateTime(p.updatedAt)}</span>
+                  <span>${(p.draftText || '').length}字</span>
+                </div>
+              </button>
+              <button type="button" data-delete-id="${p.id}" class="delete-project-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 shrink-0">
+                削除
+              </button>
+            </div>
+          `).join('');
+        }
+        showView('view-step3');
+      }
+
+      function openWorkspace(projectId) {
+        currentProjectId = projectId;
+        const p = getCurrentProject();
+        if (!p) return;
+        currentMode = p.mode;
+        undoStack = [];
+
+        document.getElementById('ws-mode-badge').textContent = MODE_LABELS[p.mode];
+        document.getElementById('ws-deadline-badge').textContent = `締切: ${formatDeadline(p.deadline)}`;
+        document.getElementById('ws-title-input').value = p.title;
+        document.getElementById('ws-draft-textarea').value = p.draftText || '';
+        document.getElementById('ws-target-chars').value = p.targetChars || '';
+        document.getElementById('ws-target-type').value = p.targetType || 'max';
+        document.getElementById('ws-history-count').textContent = (p.history || []).length;
+        document.getElementById('btn-undo-draft').disabled = true;
+
+        updateCharCountUI();
+        renderAnalysisOutput(p);
+        renderAffiliateSlot(p.mode);
+        switchRightTab('critique');
+        showView('view-step4');
+      }
+
+      function updateCharCountUI() {
+        const p = getCurrentProject();
+        if (!p) return;
+        const len = (p.draftText || '').length;
+        document.getElementById('ws-char-count').textContent = len;
+
+        const target = parseInt(p.targetChars, 10);
+        const type = p.targetType || 'max';
+        const wrap = document.getElementById('ws-char-progress-wrap');
+        const bar = document.getElementById('ws-char-progress-bar');
+        const status = document.getElementById('ws-char-status-text');
+
+        if (target && target > 0) {
+          wrap.classList.remove('hidden');
+          const pct = Math.min(100, Math.round((len / target) * 100));
+          bar.style.width = `${pct}%`;
+
+          if (type === 'max') {
+            if (len > target) {
+              bar.className = 'h-full bg-rose-600 transition-all';
+              status.className = 'text-[11px] font-bold text-rose-600 mt-1 text-right';
+              status.textContent = `${len - target}字オーバー（上限 ${target}字）`;
+            } else {
+              bar.className = 'h-full bg-slate-900 transition-all';
+              status.className = 'text-[11px] font-bold text-slate-500 mt-1 text-right';
+              status.textContent = `残り ${target - len}字（達成率 ${pct}%）`;
+            }
+          } else {
+            if (len >= target) {
+              bar.className = 'h-full bg-emerald-600 transition-all';
+              status.className = 'text-[11px] font-bold text-emerald-600 mt-1 text-right';
+              status.textContent = `下限クリア（+${len - target}字）`;
+            } else {
+              bar.className = 'h-full bg-amber-500 transition-all';
+              status.className = 'text-[11px] font-bold text-amber-600 mt-1 text-right';
+              status.textContent = `あと ${target - len}字必要（達成率 ${pct}%）`;
+            }
+          }
+        } else {
+          wrap.classList.add('hidden');
+        }
+      }
+
+      // ローカルフォールバック診断（APIキー未設定時でも即座に動作）
+      function generateFallbackAnalysis(p) {
+        const text = (p.draftText || '').trim();
+        const rebuttals = p.rebuttals || {};
+        const hasNumbers = /[0-9０-９]+(%|％|人|件|円|倍|年|ヶ月)/.test(text);
+        const critiques = [];
+
+        if (!hasNumbers) {
+          critiques.push({
+            id: 'c1',
+            category: '客観的根拠・数値の欠如',
+            severity: 'high',
+            point: '主張を支える具体的な数値・データ・期間が示されておらず、主観的な感想に留まっています。',
+            question: '「その成果や課題の大きさは、具体的な数字や比較対象で言うとどの程度ですか？」'
+          });
+        } else {
+          critiques.push({
+            id: 'c1',
+            category: '因果関係の検証',
+            severity: 'medium',
+            point: '数値は提示されていますが、「なぜその施策・要因が直接その結果を生んだのか」の因果の証明がやや飛躍しています。',
+            question: '「他の外部要因ではなく、あなたの取り組みが決め手だったと言える根拠は何ですか？」'
+          });
+        }
+
+        if (p.mode === 'job') {
+          critiques.push({
+            id: 'c2',
+            category: '再現性・自社適合性',
+            severity: 'high',
+            point: '過去の経験の説明で終わっており、入社後の業務にどう再現・応用できるかの接続が弱いです。',
+            question: '「その強みは、環境やメンバーが全く違う当社の現場でも同じように発揮できますか？」'
+          });
+        } else if (p.mode === 'proposal') {
+          critiques.push({
+            id: 'c2',
+            category: '実現可能性・コスト対効果',
+            severity: 'high',
+            point: '理想のメリットは書かれていますが、初期コスト・運用体制・想定リスクへの対策が見えません。',
+            question: '「予算と人員が限られる中で、最初に直面する最大のボトルネックはどう乗り越えますか？」'
+          });
+        } else {
+          critiques.push({
+            id: 'c2',
+            category: '先行研究・反論への考慮',
+            severity: 'high',
+            point: '自分の結論に都合の良い側面のみが述べられており、反対の立場や例外ケースへの言及が不足しています。',
+            question: '「この結論に対して『〇〇という例外がある』と反論された場合、どう説明しますか？」'
+          });
+        }
+
+        critiques.forEach(c => {
+          const ans = (rebuttals[c.id] || '').trim();
+          if (ans) {
+            const isSpecific = ans.length >= 25 && (/[0-9０-９]/.test(ans) || /ため|調査|比較|結果|具体/.test(ans));
+            c.followUpStatus = isSpecific
+              ? '【検証クリア】具体的な根拠が補足されたため、この論点の説得力が補強されました。'
+              : '【再追及】補足がまだ抽象的です。「具体的な数値・固有名詞・比較対象」をもう1文足してください。';
+          } else {
+            c.followUpStatus = '';
+          }
+        });
+
+        let score = 52;
+        if (text.length > 250) score += 10;
+        if (hasNumbers) score += 12;
+        Object.values(rebuttals).forEach(v => {
+          if (v && v.trim().length >= 25) score += 8;
+        });
+        score = Math.min(92, score);
+
+        const extraNotes = Object.values(rebuttals).filter(v => v && v.trim()).join('\n');
+        const improvedDraft = extraNotes
+          ? `${text}\n\n【論理補強・補足根拠の統合】\n${extraNotes}\n以上の客観的根拠および想定される懸念への対策を踏まえ、本主張の妥当性・実現可能性は十分に裏付けられる。`
+          : `${text}\n\n（※各指摘カード下の「反論・補足メモ」に具体的な数値や根拠を記入して再検証すると、ここに論理補強済みの統合ドラフトが生成されます）`;
+
+        const qaSheet = critiques.map(c => ({
+          q: c.question.replace(/[「」]/g, ''),
+          a: (rebuttals[c.id] && rebuttals[c.id].trim())
+            ? rebuttals[c.id].trim()
+            : '（ここに切り返し回答を記入：具体的な数値・比較根拠・代替案との違いを30秒で言い切る形で準備）'
+        }));
+
+        return {
+          score,
+          summary: '主張の方向性は明確ですが、審査側が最も突っ込みやすい「客観的根拠の厚み」と「反対視点への先回り」に改善の余地があります。',
+          critiques,
+          improvedDraft,
+          qaSheet
+        };
+      }
+
+      async function runCriticalAnalysis() {
+        const p = getCurrentProject();
+        if (!p) return;
+        const text = (p.draftText || '').trim();
+        if (!text) {
+          alert('分析する本文を入力してください。');
+          return;
+        }
+
+        const btn = document.getElementById('btn-run-analysis');
+        const btnText = document.getElementById('btn-run-analysis-text');
+        btn.disabled = true;
+        btnText.textContent = 'クリティカル分析を実行中...';
+
+        // 履歴スナップショット保存
+        p.history = p.history || [];
+        p.history.unshift({
+          timestamp: Date.now(),
+          text: text
+        });
+        if (p.history.length > 15) p.history.pop();
+        document.getElementById('ws-history-count').textContent = p.history.length;
+
+        let analysisResult = null;
+
+        try {
+          const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: p.mode,
+              title: p.title,
+              draftText: text,
+              rebuttals: p.rebuttals || {}
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (!data.fallback && data.result) {
+              analysisResult = data.result;
+            }
+          }
+        } catch (e) {
+          // ローカル環境やAPI未設定時はフォールバックへ
+        }
+
+        if (!analysisResult) {
+          analysisResult = generateFallbackAnalysis(p);
+        }
+
+        p.analysis = analysisResult;
+        p.updatedAt = Date.now();
+        saveProjects();
+        renderAnalysisOutput(p);
+
+        // モバイル時は分析ペインへ自動切替
+        if (window.innerWidth < 1024) {
+          switchMobilePane('analysis');
+        }
+
+        btn.disabled = false;
+        btnText.textContent = 'クリティカル分析を実行する';
+      }
+
+      function renderAnalysisOutput(p) {
+        const emptyEl = document.getElementById('critique-empty-state');
+        const resEl = document.getElementById('critique-result-area');
+        const cardsList = document.getElementById('critique-cards-list');
+        const improvedBox = document.getElementById('improved-draft-box');
+        const qaList = document.getElementById('qa-sheet-list');
+
+        if (!p.analysis) {
+          emptyEl.classList.remove('hidden');
+          resEl.classList.add('hidden');
+          improvedBox.textContent = '分析を実行すると、論理を補強した完成版ドラフトがここに生成されます。';
+          qaList.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">分析を実行すると、想定される厳しい質問と切り返し回答がここにまとまります。</p>';
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        resEl.classList.remove('hidden');
+
+        document.getElementById('critique-score-num').textContent = p.analysis.score ?? '--';
+        document.getElementById('critique-summary-text').textContent = p.analysis.summary || '';
+
+        const rebuttals = p.rebuttals || {};
+        cardsList.innerHTML = (p.analysis.critiques || []).map((c, idx) => {
+          const val = rebuttals[c.id] || '';
+          const badgeClass = c.severity === 'high'
+            ? 'bg-rose-100 text-rose-800 border-rose-200'
+            : 'bg-amber-100 text-amber-800 border-amber-200';
+          const followHtml = c.followUpStatus
+            ? `<div class="mt-2 p-2.5 rounded-lg text-xs font-bold ${c.followUpStatus.includes('クリア') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}">${escapeHtml(c.followUpStatus)}</div>`
+            : '';
+
+          return `
+            <div class="surface-sub p-4 rounded-xl border space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-md border text-[11px] font-black ${badgeClass}">指摘 ${idx + 1}: ${escapeHtml(c.category)}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed">${escapeHtml(c.point)}</p>
+              <div class="p-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium leading-relaxed">
+                想定質問：${escapeHtml(c.question)}
+              </div>
+              ${followHtml}
+              <div class="pt-1">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">反論・補足メモ（ここに根拠を書くと再検証＆ドラフトに反映されます）</label>
+                <textarea data-rebuttal-id="${c.id}" rows="2" placeholder="具体的な数値・事実・切り返しを入力..." class="rebuttal-input w-full p-2.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:border-slate-900">${escapeHtml(val)}</textarea>
+                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                  ${REINFORCE_SNIPPETS.map((s, sIdx) => `
+                    <button type="button" data-rebuttal-target="${c.id}" data-snippet-idx="${sIdx}" class="insert-snippet-btn px-2 py-1 rounded bg-slate-200/80 hover:bg-slate-300 text-slate-800 text-[10px] font-bold">
+                      ${s.label}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        improvedBox.textContent = p.analysis.improvedDraft || '';
+
+        qaList.innerHTML = (p.analysis.qaSheet || []).map((item, i) => `
+          <div class="surface-sub p-3.5 rounded-xl border space-y-2">
+            <div class="text-xs font-black text-rose-700">Q${i + 1}. ${escapeHtml(item.q)}</div>
+            <div class="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed border-t pt-2">
+              <strong class="text-slate-900">A.</strong> ${escapeHtml(item.a)}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderAffiliateSlot(mode) {
+        const promoCard = document.getElementById('affiliate-promo-card');
+        const promoContent = document.getElementById('affiliate-promo-content');
+        const slot = AFFILIATE_SLOTS[mode];
+        if (!slot) {
+          promoCard.classList.add('hidden');
+          return;
+        }
+        promoCard.classList.remove('hidden');
+        promoContent.innerHTML = `
+          <div class="text-xs sm:text-sm font-black text-slate-900 mb-1">${escapeHtml(slot.title)}</div>
+          <p class="text-xs text-slate-600 mb-2.5 leading-relaxed">${escapeHtml(slot.desc)}</p>
+          <a href="${slot.url}" target="_blank" rel="noopener noreferrer" class="inline-block px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+            ${escapeHtml(slot.cta)}
+          </a>
+        `;
+      }
+
+      function switchRightTab(tabName) {
+        document.querySelectorAll('.ws-right-tab').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('border-slate-900', active);
+          btn.classList.toggle('text-slate-900', active);
+          btn.classList.toggle('font-black', active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('text-slate-500', !active);
+        });
+        ['critique', 'draft', 'qa'].forEach(t => {
+          document.getElementById(`tab-content-${t}`).classList.toggle('hidden', t !== tabName);
+        });
+      }
+
+      function switchMobilePane(pane) {
+        const ed = document.getElementById('pane-editor');
+        const an = document.getElementById('pane-analysis');
+        const tabEd = document.getElementById('mobile-tab-editor');
+        const tabAn = document.getElementById('mobile-tab-analysis');
+
+        if (pane === 'editor') {
+          ed.classList.remove('hidden');
+          an.classList.add('hidden');
+          tabEd.className = 'py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold text-center';
+          tabAn.className = 'py-2.5 rounded-xl surface-card border text-slate-700 text-xs font-bold text-center';
+        } else {
+          ed.classList.add('hidden');
+          an.classList.remove('hidden');
+          tabAn.className = 'py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold text-center';
+          tabEd.className = 'py-2.5 rounded-xl surface-card border text-slate-700 text-xs font-bold text-center';
+        }
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        applySettings();
+        updateStep1Counts();
+        showView('view-step1');
+
+        // ヘッダーナビ
+        document.getElementById('btn-logo-home').addEventListener('click', () => showView('view-step1'));
+        document.getElementById('btn-header-home').addEventListener('click', () => showView('view-step1'));
+
+        // STEP 1 カード選択
+        document.querySelectorAll('.mode-select-card').forEach(card => {
+          card.addEventListener('click', () => goStep2(card.dataset.mode));
+        });
+
+        // STEP 2 ナビ
+        document.getElementById('btn-back-to-step1').addEventListener('click', () => showView('view-step1'));
+        document.getElementById('btn-go-create').addEventListener('click', goStep2_5);
+        document.getElementById('btn-go-list').addEventListener('click', goStep3);
+
+        // STEP 2.5 新規作成フォーム
+        document.getElementById('btn-back-to-step2-from-create').addEventListener('click', () => goStep2(currentMode));
+
+        document.querySelectorAll('.quick-date-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const days = parseInt(btn.dataset.days, 10);
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            const iso = d.toISOString().split('T')[0];
+            const inp = document.getElementById('input-new-deadline');
+            inp.disabled = false;
+            inp.classList.remove('opacity-40');
+            inp.value = iso;
+            isNoDeadline = false;
+            document.getElementById('deadline-status-tag').textContent = '日付指定';
+            document.getElementById('btn-no-deadline').classList.remove('bg-slate-900', 'text-white');
+          });
+        });
+
+        document.getElementById('btn-no-deadline').addEventListener('click', () => {
+          isNoDeadline = !isNoDeadline;
+          const inp = document.getElementById('input-new-deadline');
+          const btn = document.getElementById('btn-no-deadline');
+          const tag = document.getElementById('deadline-status-tag');
+          if (isNoDeadline) {
+            inp.value = '';
+            inp.disabled = true;
+            inp.classList.add('opacity-40');
+            btn.classList.add('bg-slate-900', 'text-white');
+            tag.textContent = '設定なし';
+          } else {
+            inp.disabled = false;
+            inp.classList.remove('opacity-40');
+            btn.classList.remove('bg-slate-900', 'text-white');
+            tag.textContent = '日付指定';
+          }
+        });
+
+        document.getElementById('form-create-project').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('input-new-title').value.trim();
+          if (!title) return;
+          const deadline = isNoDeadline ? '' : document.getElementById('input-new-deadline').value;
+          const targetChars = document.getElementById('input-new-target-chars').value;
+          const targetType = document.getElementById('select-new-target-type').value;
+
+          const newProj = {
+            id: 'proj_' + Date.now(),
+            mode: currentMode,
+            title,
+            deadline,
+            targetChars,
+            targetType,
+            draftText: '',
+            rebuttals: {},
+            analysis: null,
+            history: [],
+            updatedAt: Date.now()
+          };
+          projects.push(newProj);
+          saveProjects();
+          openWorkspace(newProj.id);
+        });
+
+        // STEP 3 一覧操作
+        document.getElementById('btn-back-to-step2-from-list').addEventListener('click', () => goStep2(currentMode));
+        document.getElementById('btn-list-new-shortcut').addEventListener('click', goStep2_5);
+
+        document.getElementById('project-list-container').addEventListener('click', (e) => {
+          const openBtn = e.target.closest('.open-project-btn');
+          if (openBtn) {
+            openWorkspace(openBtn.dataset.openId);
+            return;
+          }
+          const delBtn = e.target.closest('.delete-project-btn');
+          if (delBtn) {
+            const id = delBtn.dataset.deleteId;
+            if (confirm('このデータを削除しますか？')) {
+              projects = projects.filter(p => p.id !== id);
+              saveProjects();
+              goStep3();
+            }
+          }
+        });
+
+        // STEP 4 ワークスペース操作
+        document.getElementById('btn-ws-back-list').addEventListener('click', goStep3);
+
+        document.getElementById('ws-title-input').addEventListener('input', (e) => {
+          const p = getCurrentProject();
+          if (!p) return;
+          p.title = e.target.value;
+          p.updatedAt = Date.now();
+          saveProjects();
+        });
+
+        document.getElementById('ws-draft-textarea').addEventListener('input', (e) => {
+          const p = getCurrentProject();
+          if (!p) return;
+          undoStack.push(p.draftText || '');
+          if (undoStack.length > 20) undoStack.shift();
+          document.getElementById('btn-undo-draft').disabled = false;
+
+          p.draftText = e.target.value;
+          p.updatedAt = Date.now();
+          saveProjects();
+          updateCharCountUI();
+        });
+
+        document.getElementById('btn-undo-draft').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p || undoStack.length === 0) return;
+          const prev = undoStack.pop();
+          p.draftText = prev;
+          document.getElementById('ws-draft-textarea').value = prev;
+          document.getElementById('btn-undo-draft').disabled = undoStack.length === 0;
+          saveProjects();
+          updateCharCountUI();
+        });
+
+        document.getElementById('ws-target-chars').addEventListener('input', (e) => {
+          const p = getCurrentProject();
+          if (!p) return;
+          p.targetChars = e.target.value;
+          saveProjects();
+          updateCharCountUI();
+        });
+
+        document.getElementById('ws-target-type').addEventListener('change', (e) => {
+          const p = getCurrentProject();
+          if (!p) return;
+          p.targetType = e.target.value;
+          saveProjects();
+          updateCharCountUI();
+        });
+
+        document.getElementById('input-import-txt').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const p = getCurrentProject();
+            if (!p) return;
+            undoStack.push(p.draftText || '');
+            p.draftText = ev.target.result || '';
+            document.getElementById('ws-draft-textarea').value = p.draftText;
+            document.getElementById('btn-undo-draft').disabled = false;
+            p.updatedAt = Date.now();
+            saveProjects();
+            updateCharCountUI();
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-run-analysis').addEventListener('click', runCriticalAnalysis);
+        document.getElementById('btn-regenerate-from-rebuttals').addEventListener('click', runCriticalAnalysis);
+
+        // 反論メモ入力＆スニペット挿入（イベント委譲）
+        document.getElementById('critique-cards-list').addEventListener('input', (e) => {
+          if (e.target.classList.contains('rebuttal-input')) {
+            const p = getCurrentProject();
+            if (!p) return;
+            p.rebuttals = p.rebuttals || {};
+            p.rebuttals[e.target.dataset.rebuttalId] = e.target.value;
+            p.updatedAt = Date.now();
+            saveProjects();
+          }
+        });
+
+        document.getElementById('critique-cards-list').addEventListener('click', (e) => {
+          const snipBtn = e.target.closest('.insert-snippet-btn');
+          if (snipBtn) {
+            const targetId = snipBtn.dataset.rebuttalTarget;
+            const snippet = REINFORCE_SNIPPETS[parseInt(snipBtn.dataset.snippetIdx, 10)];
+            const textarea = document.querySelector(`.rebuttal-input[data-rebuttal-id="${targetId}"]`);
+            if (textarea && snippet) {
+              textarea.value = textarea.value ? `${textarea.value}\n${snippet.text}` : snippet.text;
+              textarea.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+        });
+
+        // 右ペインタブ切替
+        document.querySelectorAll('.ws-right-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchRightTab(btn.dataset.tab));
+        });
+
+        // モバイルペイン切替
+        document.getElementById('mobile-tab-editor').addEventListener('click', () => switchMobilePane('editor'));
+        document.getElementById('mobile-tab-analysis').addEventListener('click', () => switchMobilePane('analysis'));
+
+        // ドラフト・カンペコピー＆出力
+        document.getElementById('btn-copy-improved').addEventListener('click', () => {
+          const text = document.getElementById('improved-draft-box').textContent;
+          navigator.clipboard.writeText(text);
+          alert('完成版ドラフトをコピーしました');
+        });
+
+        document.getElementById('btn-download-txt').addEventListener('click', () => {
+          const p = getCurrentProject();
+          const text = document.getElementById('improved-draft-box').textContent;
+          const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${(p && p.title) || 'critiq_draft'}.txt`;
+          a.click();
+        });
+
+        document.getElementById('btn-apply-improved-to-editor').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p) return;
+          const improved = document.getElementById('improved-draft-box').textContent;
+          undoStack.push(p.draftText || '');
+          p.draftText = improved;
+          document.getElementById('ws-draft-textarea').value = improved;
+          document.getElementById('btn-undo-draft').disabled = false;
+          p.updatedAt = Date.now();
+          saveProjects();
+          updateCharCountUI();
+          if (window.innerWidth < 1024) switchMobilePane('editor');
+          alert('本文エディタへ反映しました');
+        });
+
+        document.getElementById('btn-copy-qa').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p || !p.analysis || !p.analysis.qaSheet) return;
+          const txt = p.analysis.qaSheet.map((item, i) => `Q${i + 1}. ${item.q}\nA. ${item.a}`).join('\n\n');
+          navigator.clipboard.writeText(txt);
+          alert('想定Q&Aカンペをコピーしました');
+        });
+
+        // 締切変更モーダル
+        document.getElementById('btn-ws-deadline-edit').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p) return;
+          document.getElementById('modal-deadline-input').value = p.deadline || '';
+          document.getElementById('modal-deadline').classList.remove('hidden');
+        });
+        document.getElementById('btn-modal-deadline-none').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p) return;
+          p.deadline = '';
+          saveProjects();
+          document.getElementById('ws-deadline-badge').textContent = '締切: 設定なし';
+          document.getElementById('modal-deadline').classList.add('hidden');
+        });
+        document.getElementById('btn-modal-deadline-save').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p) return;
+          p.deadline = document.getElementById('modal-deadline-input').value;
+          saveProjects();
+          document.getElementById('ws-deadline-badge').textContent = `締切: ${formatDeadline(p.deadline)}`;
+          document.getElementById('modal-deadline').classList.add('hidden');
+        });
+        document.getElementById('btn-modal-deadline-close').addEventListener('click', () => {
+          document.getElementById('modal-deadline').classList.add('hidden');
+        });
+
+        // 履歴モーダル
+        document.getElementById('btn-ws-history').addEventListener('click', () => {
+          const p = getCurrentProject();
+          if (!p) return;
+          const list = document.getElementById('history-list-container');
+          const hist = p.history || [];
+          if (hist.length === 0) {
+            list.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">まだ履歴はありません（分析を実行すると自動記録されます）</p>';
+          } else {
+            list.innerHTML = hist.map((h, i) => `
+              <div class="surface-sub p-3 rounded-xl border space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-700">${formatDateTime(h.timestamp)}</span>
+                  <button type="button" data-hist-idx="${i}" class="restore-hist-btn px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold">復元</button>
+                </div>
+                <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(h.text)}</p>
+              </div>
+            `).join('');
+          }
+          document.getElementById('modal-history').classList.remove('hidden');
+        });
+
+        document.getElementById('history-list-container').addEventListener('click', (e) => {
+          const btn = e.target.closest('.restore-hist-btn');
+          if (!btn) return;
+          const p = getCurrentProject();
+          if (!p) return;
+          const idx = parseInt(btn.dataset.histIdx, 10);
+          if (p.history && p.history[idx]) {
+            undoStack.push(p.draftText || '');
+            p.draftText = p.history[idx].text;
+            document.getElementById('ws-draft-textarea').value = p.draftText;
+            saveProjects();
+            updateCharCountUI();
+            document.getElementById('modal-history').classList.add('hidden');
+          }
+        });
+
+        document.getElementById('btn-close-history').addEventListener('click', () => {
+          document.getElementById('modal-history').classList.add('hidden');
+        });
+
+        // 設定モーダル
+        document.getElementById('btn-open-settings').addEventListener('click', () => {
+          document.getElementById('modal-settings').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+          document.getElementById('modal-settings').classList.add('hidden');
+        });
+
+        document.querySelectorAll('.theme-opt-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            settings.theme = btn.dataset.theme;
+            saveSettings();
+          });
+        });
+
+        document.querySelectorAll('.font-opt-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            settings.font = btn.dataset.font;
+            saveSettings();
+          });
+        });
+
+        document.querySelectorAll('.bg-opt-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            settings.bgPreset = btn.dataset.bg;
+            settings.customBg = '';
+            saveSettings();
+          });
+        });
+
+        document.getElementById('input-custom-bg').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            settings.customBg = ev.target.result;
+            saveSettings();
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(projects, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `critiq_backup_${new Date().toISOString().split('T')[0]}.json`;
+          a.click();
+        });
+
+        document.getElementById('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const imported = JSON.parse(ev.target.result);
+              if (Array.isArray(imported)) {
+                projects = imported;
+                saveProjects();
+                alert('バックアップデータを復元しました');
+                showView('view-step1');
+              }
+            } catch (err) {
+              alert('JSONファイルの形式が正しくありません');
+            }
+          };
+          reader.readAsText(file);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
